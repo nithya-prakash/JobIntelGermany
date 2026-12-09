@@ -111,13 +111,25 @@ def main() -> None:
             ROOT / "reports/skill_benchmark.json",
         )
     elif args.command == "score-matching":
+        taxonomy, report = load_taxonomy(args.taxonomy), ROOT / "reports/matching_benchmark.json"
         result = benchmark.score_matching_benchmark(
             EVAL / "matching/queries.jsonl",
             EVAL / "matching/pool_sheet.jsonl",
             EVAL / "matching/pool_provenance.json",
-            load_taxonomy(args.taxonomy),
-            ROOT / "reports/matching_benchmark.json",
+            taxonomy,
+            report,
         )
+        if args.jobs.is_file() and args.skills.is_file():  # today's matcher, needs the data
+            result["current_matcher"] = benchmark.score_current_matcher(
+                EVAL / "matching/queries.jsonl",
+                EVAL / "matching/pool_sheet.jsonl",
+                args.jobs,
+                args.skills,
+                taxonomy,
+            )
+            report.write_text(
+                json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+            )
     else:
         result = bi_export.export(args.jobs.parent, PROCESSED / "bi", args.taxonomy)
     print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -383,3 +383,41 @@ def score_matching_benchmark(
     _finish(report, report_path)
     return report
 
+
+def score_current_matcher(
+    queries_path: Path,
+    sheet_path: Path,
+    jobs_path: Path,
+    skills_path: Path,
+    taxonomy: SkillTaxonomy,
+    k: int = 10,
+) -> dict[str, Any]:
+    """Re-rank every query with today's matcher and score it on the existing grades.
+
+    The judged pool was built with an earlier taxonomy, so some of today's top-k jobs were never
+    graded. They count as irrelevant, which makes these metrics a lower bound."""
+    grades: dict[str, dict[str, int]] = {}
+    for row in _read_jsonl(sheet_path):
+        if row["grade"] is not None:
+            grades.setdefault(row["query_id"], {})[row["job_id"]] = row["grade"]
+    per_query: list[dict[str, float]] = []
+    unjudged = 0
+    for q in _read_jsonl(queries_path):
+        source = q.get("source_job_id")
+        ranked = rank_jobs(
+            q["candidate_skill_ids"],
+            jobs_path,
+            skills_path,
+            taxonomy,
+            top_k=k,
+            exclude_job_ids={source} if source else None,
+        )["ranked_jobs"]
+        ids = [r["job_id"] for r in ranked]
+        judged = grades.get(q["query_id"], {})
+        unjudged += sum(j not in judged for j in ids)
+        per_query.append(graded_metrics(ids, judged, k))
+    return {
+        "queries": len(per_query),
+        "unjudged_in_top_k": unjudged,
+        "lower_bound": {m: sum(p[m] for p in per_query) / len(per_query) for m in per_query[0]},
+    }
