@@ -1,7 +1,6 @@
 {
-  "phase": 2,
   "task": "bilingual_rule_based_skill_extraction",
-  "generated_at_utc": "2026-10-05T20:48:03.163922+00:00",
+  "generated_at_utc": "2026-12-09T08:36:31.604490+00:00",
   "taxonomy_version": "0.2.2",
   "taxonomy_sha256": "87e8c853c84ce0645cbb56af34eebfc94758579b32e02313f57d6723dd17fe6f",
   "taxonomy_size": 63,

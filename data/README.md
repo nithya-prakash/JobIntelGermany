@@ -1,5 +1,5 @@
 # Data handling
 
-`raw/` contains downloaded source snapshots and is ignored by Git. Do not publish or commit raw job-ad text. The Phase 1 output contains only canonical fields; unrecognized source fields are dropped, and email/phone patterns are redacted. This run found phone-number patterns in the source, so its raw archive is removed after validation; re-download it to reproduce. The report records the pinned dataset DOI, published license, archive checksum, and measured QA results without copying ad text.
+`raw/` holds the downloaded snapshot and `processed/` everything derived from it (`jobs.parquet`, `jobs.duckdb`, the `job_skills.parquet` sidecar and the Power BI tables). Both are ignored by Git: do not publish or commit job-ad text. Ingestion keeps only canonical fields, drops unrecognised source fields and redacts email and phone patterns; `reports/ingestion_quality.json` records the dataset DOI, licence, archive checksum and QA results without copying ad text.
 
-Phase 2 writes `processed/job_skills.parquet`, also ignored by Git. It contains only `job_id` and the list of taxonomy skill IDs; join it to `processed/jobs.parquet` locally when needed. The evaluation labels contain IDs and labels only, not copied job-ad text.
+`evaluation/` holds the benchmark labels. They contain job IDs, skill IDs, labels and grades only, never ad text; the scorers join them to the local Parquet at run time.

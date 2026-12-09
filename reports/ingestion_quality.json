@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-10-04T11:32:05.180845+00:00",
+  "generated_at_utc": "2026-12-09T08:35:13.083326+00:00",
   "source": {
     "dataset_id": "wnt24rfrwz",
     "version": 2,
@@ -173,12 +173,12 @@
     "parquet_sha256": "a0af14d6cc9d97209928b016f32319b018f82949854ce462576e32f1a1248fed"
   },
   "privacy": {
+    "raw_source_record_retained": false,
+    "unrecognized_source_fields_retained": false,
     "email_matches_redacted": 0,
     "phone_matches_redacted": 4408,
     "remaining_email_pattern_rows": 0,
-    "remaining_phone_pattern_rows": 0,
-    "raw_source_record_retained": false,
-    "unrecognized_source_fields_retained": false
+    "remaining_phone_pattern_rows": 0
   },
   "outputs": {
     "parquet": "data/processed/jobs.parquet",

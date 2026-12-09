@@ -1,9 +1,18 @@
 {
   "caveat": "Recall is relative to pooled, judged jobs only. Queries are split by candidate; score the test split once.",
-  "generated_at_utc": "2026-10-05T20:32:09.544856+00:00",
+  "current_matcher": {
+    "lower_bound": {
+      "mrr": 0.95,
+      "ndcg_at_k": 0.8256137677170543,
+      "precision_at_k": 0.7466666666666666,
+      "recall_at_k_pooled": 0.7599081474081474
+    },
+    "queries": 30,
+    "unjudged_in_top_k": 35
+  },
+  "generated_at_utc": "2026-12-09T08:37:53.229253+00:00",
   "k": 10,
   "minimum_queries": 20,
-  "phase": 11,
   "queries_fully_judged": 30,
   "queries_total": 30,
   "relevant_grade_for_binary_metrics": 2,

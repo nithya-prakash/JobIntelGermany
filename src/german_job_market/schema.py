@@ -1,4 +1,4 @@
-"""Canonical Phase 1 job-posting schema."""
+"""Canonical job-posting schema."""
 
 from datetime import date
 
@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class JobRecord(BaseModel):
-    """A validated posting with only fields retained by the Phase 1 pipeline."""
+    """A validated posting with only the fields the pipeline keeps."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

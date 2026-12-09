@@ -4,91 +4,77 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
-A reproducible, privacy-conscious research pipeline over 342,058 German job ads: it normalizes a published snapshot, extracts skills with an explainable bilingual (German/English) lexicon, reports historical skill trends, and ranks postings against a skill profile. It also includes honest readiness audits for the parts that cannot be built yet. This is a local research prototype, not a production platform.
+A reproducible pipeline over 342,058 German job ads (Stepstone, 2023). It cleans and deduplicates a published snapshot, extracts skills with an explainable German/English lexicon, ranks postings against a skill profile or a CV, and exports a star schema for Power BI. Python, DuckDB SQL, PyArrow, Pydantic. A local research prototype, not a hiring tool.
 
 ![Matcher demo: tick skills, get ranked postings with matched and missing skills](docs/img/demo.gif)
 
 *Local demo. Posting titles, employers and locations are replaced with placeholders in this recording because the ad text's redistribution rights are unreviewed; the real page shows them.*
 
-## Headline results
+## Results
+
+All rows were re-run on this version in December 2026, on the same archive as the October results (SHA-256 `505d0a3e…`). Ingestion, extraction and both benchmarks came out identical, down to the hash of the written Parquet file.
 
 | What | Result | Read with |
 | --- | --- | --- |
-| Ingestion | 342,452 rows read, 394 duplicates removed, 342,058 written, 4,408 phone numbers redacted; identical hashes on a clean rebuild | Single historical source |
-| Skill extraction (taxonomy 0.2.2, 63 skills) | Test split: precision 0.949, recall 0.640, F1 0.765 (106 ads) | Gold labels are LLM-annotated and LLM-adjudicated, with one human annotator (kappa 0.51) |
-| Matching vs random baseline | P@10 0.853 vs 0.143; MRR 0.950 vs 0.308 | 30 synthetic skill-list queries, one judge, pool-relative recall |
+| Ingestion | 342,452 rows read, 394 duplicates removed, 342,058 written, 4,408 phone numbers redacted; the Parquet file is byte-identical on every rebuild | One historical source |
+| Skill extraction (63 skills) | Test split (106 ads): precision 0.949, recall 0.640, F1 0.765 (95% CI 0.70 to 0.82). Dev (74 ads): 0.941, 0.714, 0.812 | Gold labels are LLM-annotated and LLM-adjudicated; one human annotated 80 of the 180 ads (Cohen's kappa 0.51 with the LLM) |
+| Matching, judged rankings | P@10 0.853 vs 0.143 for random (95% CIs 0.80 to 0.91 and 0.10 to 0.19); MRR 0.950 vs 0.308 | 30 synthetic skill-list queries, one judge; rankings stored when the pool was judged, with an earlier version of the skill list |
+| Matching, today's matcher | P@10 at least 0.747 (at most 0.863), MRR 0.950; 35 of its 300 top-10 jobs were never judged and count as irrelevant | Same grades as above |
+| Power BI export | 342,058 ads, 357,681 ad-skill rows, 3,841 city-skill rows, 1,041 skill pairs | Derived fields only, no ad text |
 
-The score is taxonomy overlap, not suitability or hiring probability. Details and caveats: [`docs/phase_log.md`](docs/phase_log.md), [`docs/project_audit.md`](docs/project_audit.md).
+## Honest reading
+
+- The match score is taxonomy overlap, not suitability or hiring probability. "Skills not in your profile" are skills found in the ad text, not verified requirements.
+- Extraction is precise but misses about a third of skills: it cannot tell `required` from `mentioned`, misses skills outside the 63-skill list, and does badly on ads where it found nothing at first (F1 about 0.4 on that stratum).
+- The gold labels were not independently reviewed by humans, and the matching queries are synthetic skill lists judged by one person, so both benchmarks describe this label set, not real users.
+- The judged matching pool was built before the skill list was last changed. Today's matcher returns on average 8.8 of the same 10 jobs per query; the jobs it now ranks that were never judged are why its P@10 is given as a range.
 
 ## Quickstart
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/). The download is about 325 MB.
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/). The download is about 325 MB and the whole pipeline takes about 4 minutes on a laptop.
 
 ```bash
-uv sync --no-editable --extra dev
-.venv/bin/python scripts/download_dataset.py     # pinned Mendeley archive, ignored by Git
-.venv/bin/gjmi                                   # normalize -> Parquet + DuckDB
-.venv/bin/gjmi-skills extract                    # skill sidecar
-.venv/bin/gjmi-demo                              # open http://127.0.0.1:8765
-.venv/bin/python -m german_job_market.bi_export  # optional: star-schema Parquet for Power BI
+uv sync --extra dev
+uv run python scripts/download_dataset.py    # pinned Mendeley archive, checksummed, git-ignored
+uv run gjmi ingest                           # archive -> redacted, deduplicated Parquet + DuckDB
+uv run gjmi extract                          # skill sidecar for every ad
+uv run gjmi score-skills                     # extraction benchmark
+uv run gjmi score-matching                   # matching benchmark (the judged part needs no data)
+uv run gjmi export-bi                        # star schema for Power BI, see docs/powerbi.md
+uv run gjmi demo                             # http://127.0.0.1:8765
+uv run gjmi match --profile profile.json     # {"skill_ids": ["python", "sql"]}
+uv run gjmi match --cv my_cv.txt             # the CV text stays in memory
 ```
 
-With `--no-editable`, code changes need `uv sync --no-editable --extra dev --reinstall-package german-job-market-intelligence`.
-
-## Data
-
-Mendeley Data dataset [10.17632/wnt24rfrwz.2](https://doi.org/10.17632/wnt24rfrwz.2), German Stepstone ads collected 2023, listed as CC BY 4.0. Attribution: Kapa, Matthias. "Scraping German Online Job Advertisements to Analyse AI Skill Demand." Mendeley Data, v2. This project uses only that published snapshot and does not scrape any site. Raw and processed data are git-ignored; the upstream rights chain for the ad text has not been independently reviewed, so do not publish ad text or the generated Parquet. See [`docs/data_rights.md`](docs/data_rights.md).
-
-## What is in it
-
-| Area | Status |
-| --- | --- |
-| Ingestion, redaction, dedup, Parquet/DuckDB | Implemented |
-| Skill extraction (63-skill bilingual taxonomy) | Implemented, narrow baseline |
-| Weekly skill-share report | Implemented, descriptive only |
-| Skill co-occurrence vectors | Exploratory; clusters unstable |
-| Candidate/job matching and skill gaps | Implemented, pilot-benchmarked |
-| Local web demo (`gjmi-demo`) | Implemented, local only |
-| Power BI export (`python -m german_job_market.bi_export`) | Implemented, derived non-text fields only; see [`docs/powerbi.md`](docs/powerbi.md) |
-| Evaluation tooling (`gjmi-eval`) | Implemented |
-| Salary, translation, LLM fine-tuning, serving | Readiness audits only; blocked by missing labels or models |
-| Responsible AI / EU AI Act risk assessment | Preliminary documentation |
+Checks: `uv run pytest && uv run ruff check . && uv run mypy src scripts`.
 
 ## How it works
 
-Ingestion streams the archive, validates a Pydantic schema, redacts email and phone patterns, deduplicates by URL and writes Parquet. Extraction uses a token trie with longest-match resolution, a case-sensitive alias list for ambiguous tokens and an `exclusions` list for false friends (for example `communication protocols`). Matching scores each posting by the harmonic mean of candidate-skill precision and job-skill coverage. Everything is deterministic and CPU-local.
+Ingestion streams the archive, validates each ad against a Pydantic schema, redacts email and phone patterns, deduplicates by URL and writes Parquet plus a DuckDB view, then re-checks the output with DuckDB (row counts, field coverage, no contact patterns left). Extraction uses a token trie with longest-match resolution, case-sensitive aliases where case matters (`REST`, so the German word *Rest* does not count) and an exclusion list for false friends (for example `communication protocols`). Matching scores each posting by the harmonic mean of candidate-skill precision and job-skill coverage. The Power BI export builds the star schema with DuckDB SQL. Everything is deterministic and runs locally on the CPU.
 
-## Usage
+| File | What is in it |
+| --- | --- |
+| `src/german_job_market/ingestion.py`, `normalization.py`, `schema.py`, `quality.py` | streaming ingestion, redaction, deduplication, output checks |
+| `src/german_job_market/skills.py`, `skill_pipeline.py`, `configs/skill_taxonomy.toml` | bilingual lexicon extractor and the 63-skill list |
+| `src/german_job_market/matching.py`, `demo.py` | skill-overlap ranking with gap evidence; the local web page |
+| `src/german_job_market/benchmark.py`, `data/evaluation/` | both benchmarks and their labels (IDs and labels only, no ad text) |
+| `src/german_job_market/bi_export.py`, `docs/powerbi.md` | Power BI star schema |
+| `src/german_job_market/cli.py` | the `gjmi` command |
+| `reports/` | measured outputs from the last run |
 
-```bash
-.venv/bin/gjmi-match match --profile profile.json --top-k 10   # {"skill_ids": ["python", "sql"]}
-.venv/bin/gjmi-match match --cv my_cv.txt                       # CV text processed in memory
-.venv/bin/gjmi-skills evaluate                                  # pilot v1 (deprecated as an accuracy claim)
-.venv/bin/gjmi-eval skill-score                                 # v2 benchmark
-.venv/bin/gjmi-eval match-score                                 # matching benchmark
-```
+## Data
+
+Mendeley Data dataset [10.17632/wnt24rfrwz.2](https://doi.org/10.17632/wnt24rfrwz.2), German Stepstone ads collected May to June 2023, listed as CC BY 4.0. Attribution: Kapa, Matthias. "Scraping German Online Job Advertisements to Analyse AI Skill Demand." Mendeley Data, v2. This project uses only that published snapshot and does not scrape any site. Raw and processed data are git-ignored; the upstream rights chain for the ad text has not been independently reviewed, so do not publish ad text or the generated Parquet. See [`docs/data_rights.md`](docs/data_rights.md) and, for the risks of using this for hiring, [`docs/responsible_ai.md`](docs/responsible_ai.md).
 
 ## Limitations
 
 - One historical source, focused on AI-skill demand; collection dates are not posting dates, so this is not a current market census.
-- Extraction recall is about 0.64 on the test split; it cannot tell `required` from `mentioned` contexts and cannot match words without boundaries (`NLPFundierte`).
-- Benchmark labels are not independently human-reviewed, and the matching queries are synthetic.
-- "Skills not in your profile" is not a verified requirement list. Do not use this for employment decisions.
-- The demo has no authentication, rate limiting or retention policy and must stay local.
+- The extractor cannot match words without boundaries (`NLPFundierte`) and does not separate requirements from responsibilities.
+- Do not use this for employment decisions. The demo has no authentication, rate limiting or retention policy and must stay local.
 
-## Repository layout
+## Project history
 
-`src/german_job_market/` code · `configs/` taxonomy · `data/evaluation/` labels and manifests (no ad text) · `reports/` measured outputs · `docs/` phase log, audit, data rights, responsible AI · `scripts/` download and release checks · `tests/`
-
-## Checks
-
-```bash
-.venv/bin/python -m pytest && .venv/bin/ruff check . && .venv/bin/mypy src scripts && .venv/bin/python scripts/check_release.py
-```
-
-## Roadmap
-
-Independent human review of labels and real candidate queries; data-rights review; salary labels, a translation reference set and a model for fine-tuning and serving; semantic embeddings.
+The October 2026 version (still in the git history) was about 5,400 lines of Python. On top of what is here, it had readiness audits for salary prediction, translation, LLM fine-tuning and model serving (each concluded that the labels or models needed did not exist), skill co-occurrence embeddings with clustering, a weekly trend report, annotation and judging pages, and eleven separate commands. In December 2026 it was cut to about 2,100 lines that keep everything behind the results above, which were re-run on this version.
 
 ## License
 

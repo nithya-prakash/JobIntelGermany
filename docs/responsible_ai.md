@@ -1,4 +1,4 @@
-# Phase 10: Responsible AI and EU AI Act risk assessment
+# Responsible AI and EU AI Act risk assessment
 
 **Reviewed:** 4 October 2026  
 **Scope:** repository behavior observed at this review; this is an engineering risk assessment, not legal advice, an AI Act classification decision, or a conformity assessment.
@@ -13,20 +13,17 @@ That boundary matters. Using this tool to filter, evaluate, or rank applicants o
 
 | Area | Observed behavior | Evidence and limit |
 | --- | --- | --- |
-| Scope and score | Candidate-side CLI; interpretable precision, coverage, and harmonic overlap components; output says it is not hiring probability or suitability. | `src/german_job_market/matching.py:167-191,218-245`; no human-judged relevance benchmark (`data/evaluation/matching/phase log.md`). |
-| Candidate input | Structured skill IDs avoid candidate text. A local UTF-8 CV is read, parsed in memory, then the local result is printed; no persistence is implemented by this command. | `src/german_job_market/matching_cli.py:37-45,58-84`. This is not a whole-system retention or endpoint security guarantee. |
-| Posting text | Email and German phone-pattern redaction is applied by source normalization. | `src/german_job_market/normalization.py:15-16,47-55`. Pattern redaction can miss other identifiers and is not anonymization. |
-| Data schema | Posting schema has job and organization fields, but no explicit demographic attributes. | `src/german_job_market/schema.py:14-37`. Lack of explicit sensitive fields does not remove proxy-bias risk. |
-| Model deployment | No fine-tuned model or inference backend was produced or benchmarked. | `reports/phase8/llm_readiness.json`, `reports/phase9/serving_readiness.json`. |
-| Salary prediction | No salary target labels were present in the audited corpus; no salary predictor was trained. | `reports/phase6/salary_readiness.json`. |
+| Scope and score | Candidate-side CLI; interpretable precision, coverage, and harmonic overlap components; output says it is not hiring probability or suitability. | `rank_jobs` in `src/german_job_market/matching.py`. The matching benchmark uses 30 synthetic skill-list queries graded by one judge, not real candidates (`data/evaluation/matching/`). |
+| Candidate input | Structured skill IDs avoid candidate text. A local UTF-8 CV is read, parsed in memory, then the local result is printed; no persistence is implemented by this command. | `_match` in `src/german_job_market/cli.py`. This is not a whole-system retention or endpoint security guarantee. |
+| Posting text | Email and German phone-pattern redaction is applied by source normalization. | `sanitize_text` in `src/german_job_market/normalization.py`. Pattern redaction can miss other identifiers and is not anonymization. |
+| Data schema | Posting schema has job and organization fields, but no explicit demographic attributes. | `src/german_job_market/schema.py`. Lack of explicit sensitive fields does not remove proxy-bias risk. |
+| Models | Extraction and matching are deterministic rules; no model is trained, fine-tuned or served, and no salary is predicted (the snapshot has no salary labels). | Whole repository. |
 
 No group fairness metrics, causal analysis, representativeness analysis, or user-impact study has been run. The risk ratings below are qualitative engineering priorities, not measured probabilities or impact estimates.
 
 ## Risk register
 
-The machine-readable register at [`reports/phase10/responsible_ai_risk_register.json`](../reports/phase10/responsible_ai_risk_register.json) records each item with the fields **Requirement**, **System behavior**, **Evidence**, **Gap**, **Risk**, and **Mitigation**. It separates controls present in code from organizational actions and conditional legal duties.
-
-Key findings:
+Key findings, separating controls present in code from organizational actions and conditional legal duties:
 
 1. **Purpose creep into employer screening — High.** If adopted to filter or evaluate applicants for employers, the intended use may enter the AI Act's Annex III employment use case. Require a documented use-case review, legal classification, provider/deployer role allocation, and pre-deployment controls before enabling it.
 2. **Unequal access and proxy bias — High.** No group-level test or representative candidate benchmark exists. Skills, language, career breaks, education, and CV-writing style can act as proxies or interact with missing taxonomy coverage. Do not use rankings to make or recommend employment decisions until a lawful and appropriate evaluation plan, representative data, and human review exist.
