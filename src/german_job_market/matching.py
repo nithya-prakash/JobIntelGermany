@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import heapq
-import json
-import math
 from pathlib import Path
 from typing import Any, cast
 
@@ -211,7 +209,7 @@ def rank_jobs(
                         "requirement_status": "unverified",
                         "candidate_skills_not_in_job": unmatched_candidate,
                         "evidence_basis": (
-                            "Phase 2 lexicon matches over job title and combined "
+                            "Lexicon matches over job title and combined "
                             "advertisement text; "
                             "the source does not separate requirements from responsibilities."
                         ),
@@ -271,107 +269,5 @@ def rank_jobs(
             "are used in ranking.",
             "Market skill counts are historical corpus frequencies, not current "
             "demand or learning recommendations.",
-        ],
-    }
-
-
-def ranking_metrics(
-    ranked_job_ids: list[str], relevant_job_ids: list[str], k: int
-) -> dict[str, float]:
-    """Calculate binary-relevance Precision@K, Recall@K, MRR, and NDCG@K."""
-    if k < 1:
-        raise ValueError("k must be at least 1")
-    relevant = set(relevant_job_ids)
-    if not relevant:
-        raise ValueError("at least one manually judged relevant job is required")
-    top_k = ranked_job_ids[:k]
-    hits = [job_id in relevant for job_id in top_k]
-    hit_count = sum(hits)
-    reciprocal_rank = next(
-        (1.0 / rank for rank, is_relevant in enumerate(hits, start=1) if is_relevant), 0.0
-    )
-    dcg = sum(
-        1.0 / math.log2(rank + 1) for rank, is_relevant in enumerate(hits, start=1) if is_relevant
-    )
-    ideal_relevant_count = min(len(relevant), k)
-    ideal_dcg = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_relevant_count + 1))
-    return {
-        "precision_at_k": hit_count / k,
-        "recall_at_k": hit_count / len(relevant),
-        "mrr": reciprocal_rank,
-        "ndcg_at_k": dcg / ideal_dcg if ideal_dcg else 0.0,
-    }
-
-
-def evaluate_benchmark(
-    benchmark_path: Path,
-    jobs_path: Path,
-    skills_path: Path,
-    taxonomy: SkillTaxonomy,
-    k: int = 10,
-) -> dict[str, Any]:
-    """Evaluate manually judged candidate/job relevance queries from JSONL."""
-    if not benchmark_path.is_file():
-        raise FileNotFoundError(benchmark_path)
-    query_metrics: list[dict[str, float]] = []
-    query_ids: set[str] = set()
-    query_id_order: list[str] = []
-    with benchmark_path.open(encoding="utf-8") as benchmark_file:
-        for line_number, line in enumerate(benchmark_file, start=1):
-            if not line.strip():
-                continue
-            try:
-                query = json.loads(line)
-            except json.JSONDecodeError as error:
-                raise ValueError(f"invalid JSON on benchmark line {line_number}") from error
-            if not isinstance(query, dict):
-                raise ValueError(f"benchmark line {line_number} must be a JSON object")
-            query_id = query.get("query_id")
-            candidate_skill_ids = query.get("candidate_skill_ids")
-            relevant_job_ids = query.get("relevant_job_ids")
-            if (
-                not isinstance(query_id, str)
-                or not query_id
-                or query_id in query_ids
-                or not isinstance(candidate_skill_ids, list)
-                or not all(isinstance(value, str) for value in candidate_skill_ids)
-                or not isinstance(relevant_job_ids, list)
-                or not all(isinstance(value, str) for value in relevant_job_ids)
-                or not relevant_job_ids
-            ):
-                raise ValueError(f"invalid or duplicate benchmark query on line {line_number}")
-            query_ids.add(query_id)
-            query_id_order.append(query_id)
-            result = rank_jobs(
-                candidate_skill_ids,
-                jobs_path,
-                skills_path,
-                taxonomy,
-                top_k=k,
-                input_mode="manually_judged_benchmark_profile",
-            )
-            query_metrics.append(
-                ranking_metrics(
-                    [record["job_id"] for record in result["ranked_jobs"]],
-                    relevant_job_ids,
-                    k,
-                )
-            )
-
-    if not query_metrics:
-        raise ValueError("benchmark contains no judged queries")
-    metric_names = list(query_metrics[0])
-    return {
-        "benchmark": benchmark_path.name,
-        "queries_evaluated": len(query_metrics),
-        "k": k,
-        "relevance_source": "manually judged candidate/job pairs",
-        "macro_metrics": {
-            name: round(sum(metrics[name] for metrics in query_metrics) / len(query_metrics), 6)
-            for name in metric_names
-        },
-        "per_query_metrics": [
-            {"query_id": query_id, **metrics}
-            for query_id, metrics in zip(query_id_order, query_metrics, strict=True)
         ],
     }

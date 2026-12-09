@@ -1,17 +1,12 @@
-"""Phase 11: reviewable benchmark infrastructure for skill extraction and job matching.
-
-This module creates samples, blank annotation packs, validators and scorers. It never creates
-labels: without human-supplied files every scorer reports that nothing was measured.
-"""
+"""Benchmarks for skill extraction and job matching, scored against the labelled files in
+data/evaluation/. Without label files every scorer reports that nothing was measured."""
 
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import math
 import random
-import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -19,38 +14,21 @@ from typing import Any
 import duckdb
 
 from german_job_market.matching import rank_jobs
-from german_job_market.skill_pipeline import _metrics, file_sha256, load_gold
+from german_job_market.skill_pipeline import _metrics, file_sha256
 from german_job_market.skills import SkillTaxonomy, extract_posting_skills
 
 SEED = 20261004
-SPLIT_DEV_FRACTION = 0.4
 BOOTSTRAP_ITERATIONS = 1000
 MIN_MATCH_QUERIES = 20
 TARGET_MATCH_QUERIES = "30-50"
 GRADES = (0, 1, 2, 3)  # 0 irrelevant, 1 weak, 2 good, 3 excellent
 RELEVANT_GRADE = 2  # binary metrics count grade >= 2 as relevant
-PILOT_PER_STRATUM = 16
 MIN_DOUBLE_ANNOTATED_JOBS = 20
-AMBIGUOUS_PATTERN = r"\b(Go|R|Spring|Excel)\b"
 LABELS = {"required", "mentioned"}
-_DE = {"und", "der", "die", "das", "mit", "für", "von", "sie", "wir", "ihre", "oder", "ein"}
-_EN = {"and", "the", "with", "for", "you", "we", "your", "or", "of", "to", "a", "our"}
 
 
 def _hash(seed: int, key: str) -> str:
     return hashlib.sha256(f"{seed}:{key}".encode()).hexdigest()
-
-
-def heuristic_language(text: str) -> str:
-    """Stopword-count guess used only for stratified sampling, never as a reported label."""
-    words = re.findall(r"[a-zäöüß]+", text[:1500].lower())
-    de, en = sum(w in _DE for w in words), sum(w in _EN for w in words)
-    return "de" if de > en else "en"
-
-
-def _split(seed: int, job_id: str) -> str:
-    bucket = int(_hash(seed, "split:" + job_id)[:8], 16) / 0xFFFFFFFF
-    return "dev" if bucket < SPLIT_DEV_FRACTION else "test"
 
 
 def _write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
@@ -65,91 +43,6 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [
         json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
-
-
-def build_skill_sample(
-    jobs_path: Path,
-    skills_path: Path,
-    pilot_gold_path: Path,
-    taxonomy: SkillTaxonomy,
-    manifest_path: Path,
-    pack_path: Path,
-    seed: int = SEED,
-    per_cell: int = 30,
-    n_ambiguous: int = 60,
-) -> dict[str, Any]:
-    """Seeded stratified sample. Manifest holds no ad text; the reading pack stays local."""
-    pilot_ids = {r["job_id"] for r in load_gold(pilot_gold_path, taxonomy)}
-    con = duckdb.connect()
-    try:
-        rows = con.execute(
-            """SELECT j.job_id, len(s.skill_ids) > 0, left(j.description, 1500)
-               FROM read_parquet(?) j JOIN read_parquet(?) s USING (job_id)
-               WHERE j.description IS NOT NULL AND length(j.description) > 300
-               ORDER BY md5(? || j.job_id) LIMIT 8000""",
-            [str(jobs_path), str(skills_path), str(seed)],
-        ).fetchall()
-        ambiguous = {
-            r[0]
-            for r in con.execute(
-                """SELECT job_id FROM read_parquet(?)
-                   WHERE regexp_matches(description, ?)
-                   ORDER BY md5(? || job_id) LIMIT 600""",
-                [str(jobs_path), AMBIGUOUS_PATTERN, str(seed)],
-            ).fetchall()
-        }
-    finally:
-        con.close()
-
-    chosen: dict[str, dict[str, Any]] = {}
-    cells: dict[tuple[str, bool], int] = {}
-    for job_id, has_skill, prefix in rows:
-        if job_id in pilot_ids or job_id in chosen:
-            continue
-        key = (heuristic_language(prefix), bool(has_skill))
-        if cells.get(key, 0) < per_cell:
-            cells[key] = cells.get(key, 0) + 1
-            chosen[job_id] = {
-                "stratum": f"{key[0]}_{'sidecar_hit' if key[1] else 'sidecar_empty'}",
-                "heuristic_language": key[0],
-            }
-    added = 0
-    for job_id in sorted(ambiguous, key=lambda value: _hash(seed, value)):
-        if added >= n_ambiguous:
-            break
-        if job_id not in pilot_ids and job_id not in chosen:
-            chosen[job_id] = {"stratum": "ambiguous_token", "heuristic_language": "unknown"}
-            added += 1
-    manifest = [
-        {"job_id": job_id, "split": _split(seed, job_id), **info}
-        for job_id, info in sorted(chosen.items())
-    ]
-    _write_jsonl(manifest_path, manifest)
-
-    con = duckdb.connect()
-    try:
-        pack = con.execute(
-            "SELECT job_id, title, description FROM read_parquet(?) "
-            "WHERE job_id IN (SELECT unnest(?)) ORDER BY job_id",
-            [str(jobs_path), [m["job_id"] for m in manifest]],
-        ).fetchall()
-    finally:
-        con.close()
-    _write_jsonl(
-        pack_path,
-        [{"job_id": a, "title": b, "description": c, "skills": {}} for a, b, c in pack],
-    )
-    strata: dict[str, int] = {}
-    for m in manifest:
-        strata[m["stratum"]] = strata.get(m["stratum"], 0) + 1
-    return {
-        "seed": seed,
-        "sample_size": len(manifest),
-        "strata": strata,
-        "splits": {s: sum(m["split"] == s for m in manifest) for s in ("dev", "test")},
-        "pilot_ids_excluded": len(pilot_ids),
-        "manifest_sha256": file_sha256(manifest_path),
-    }
 
 
 def _load_annotations(
@@ -172,85 +65,6 @@ def _load_annotations(
             raise ValueError(f"{path.name} line {n}: labels must be one of {sorted(LABELS)}")
         result[job_id] = set(skills)
     return result
-
-
-def check_annotations(
-    manifest_path: Path, annotations_dir: Path, taxonomy: SkillTaxonomy
-) -> dict[str, Any]:
-    """Validate every annotation file and report per-file progress against the manifest."""
-    manifest = {m["job_id"]: m for m in _read_jsonl(manifest_path)}
-    files: dict[str, Any] = {}
-    for path in sorted(annotations_dir.glob("*.jsonl")):
-        done = _load_annotations(path, set(manifest), taxonomy)
-        files[path.stem] = {
-            "valid": True,
-            "annotated": len(done),
-            "remaining": len(manifest) - len(done),
-            "_done": sorted(done),
-            "remaining_by_split": {
-                s: sum(1 for j, m in manifest.items() if m["split"] == s and j not in done)
-                for s in ("dev", "test")
-            },
-        }
-    pilot_path = manifest_path.with_name("pilot.jsonl")
-    pilot = {m["job_id"] for m in _read_jsonl(pilot_path)} if pilot_path.is_file() else set()
-    for info in files.values():
-        finished = set(info.pop("_done"))
-        if pilot:
-            info["pilot_remaining"] = len(pilot - finished)
-    return {"manifest_jobs": len(manifest), "pilot_jobs": len(pilot), "files": files}
-
-
-def build_pilot(
-    manifest_path: Path, pilot_path: Path, per_stratum: int = PILOT_PER_STRATUM
-) -> dict[str, Any]:
-    """Deterministic stratified pilot subset of the manifest (IDs only)."""
-    by_stratum: dict[str, list[dict[str, Any]]] = {}
-    for m in _read_jsonl(manifest_path):
-        by_stratum.setdefault(m["stratum"], []).append(m)
-    chosen = [
-        m
-        for stratum in sorted(by_stratum)
-        for m in sorted(by_stratum[stratum], key=lambda r: _hash(SEED, "pilot:" + r["job_id"]))[
-            :per_stratum
-        ]
-    ]
-    _write_jsonl(pilot_path, sorted(chosen, key=lambda r: r["job_id"]))
-    return {"pilot_size": len(chosen), "per_stratum": per_stratum}
-
-
-def import_annotation_csv(
-    csv_path: Path,
-    annotator: str,
-    manifest_path: Path,
-    annotations_dir: Path,
-    taxonomy: SkillTaxonomy,
-) -> dict[str, Any]:
-    """Convert job_id,skill,label rows to annotation JSONL; blank skill = reviewed, none found."""
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", annotator) or annotator == "adjudicated":
-        raise ValueError("annotator must be alphanumeric and not 'adjudicated'")
-    records: dict[str, dict[str, str]] = {}
-    with csv_path.open(encoding="utf-8", newline="") as handle:
-        for n, row in enumerate(csv.DictReader(handle), start=2):
-            job_id = (row.get("job_id") or "").strip()
-            skill = (row.get("skill") or "").strip()
-            label = (row.get("label") or "").strip().lower()
-            skills = records.setdefault(job_id, {})
-            if skill:
-                if skill in skills:
-                    raise ValueError(f"line {n}: duplicate {job_id}/{skill}")
-                skills[skill] = label
-    out = annotations_dir / f"{annotator}.jsonl"
-    _write_jsonl(
-        out,
-        [{"job_id": j, "annotator": annotator, "skills": records[j]} for j in sorted(records)],
-    )
-    try:  # validate against manifest/taxonomy; remove the file if invalid
-        _load_annotations(out, {m["job_id"] for m in _read_jsonl(manifest_path)}, taxonomy)
-    except ValueError:
-        out.unlink()
-        raise
-    return {"written": str(out), "jobs": len(records)}
 
 
 def _cohen_kappa(a: dict[str, set[str]], b: dict[str, set[str]], n_skills: int) -> float | None:
@@ -296,7 +110,6 @@ def score_skill_benchmark(
     manifest = {m["job_id"]: m for m in _read_jsonl(manifest_path)}
     ids = set(manifest)
     report: dict[str, Any] = {
-        "phase": 11,
         "task": "skill_extraction_benchmark_v2",
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "seed": seed,
@@ -505,7 +318,6 @@ def score_matching_benchmark(
 ) -> dict[str, Any]:
     """Compare matcher vs random baseline on human grades; refuse if too few judged queries."""
     report: dict[str, Any] = {
-        "phase": 11,
         "task": "matching_benchmark",
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "k": k,
@@ -570,3 +382,4 @@ def score_matching_benchmark(
     )
     _finish(report, report_path)
     return report
+

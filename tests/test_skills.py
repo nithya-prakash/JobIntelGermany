@@ -4,7 +4,8 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from german_job_market.skill_pipeline import evaluate_extraction, run_extraction
+from german_job_market.benchmark import score_skill_benchmark
+from german_job_market.skill_pipeline import run_extraction
 from german_job_market.skills import extract_skill_ids, load_taxonomy
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,13 +26,13 @@ def test_bilingual_aliases_and_token_boundaries() -> None:
     assert "rest_api" in extract_skill_ids("Expose the REST endpoint.", taxonomy)
 
 
-def test_full_batch_extraction_and_labeled_evaluation(tmp_path: Path) -> None:
+def test_batch_extraction_and_scoring_against_labels(tmp_path: Path) -> None:
     taxonomy = load_taxonomy(ROOT / "configs/skill_taxonomy.toml")
     input_path = tmp_path / "jobs.parquet"
     output_path = tmp_path / "skills.parquet"
     extract_report = tmp_path / "extract.json"
-    eval_report = tmp_path / "eval.json"
-    gold_path = tmp_path / "gold.jsonl"
+    manifest = tmp_path / "manifest.jsonl"
+    labels = tmp_path / "annotations"
 
     source = pa.table(
         {
@@ -44,14 +45,18 @@ def test_full_batch_extraction_and_labeled_evaluation(tmp_path: Path) -> None:
         }
     )
     pq.write_table(source, input_path)
-    gold_path.write_text(
-        '{"job_id":"german-1","primary_language":"de","skill_ids":["java","python","teamwork"]}\n'
-        '{"job_id":"english-1","primary_language":"en","skill_ids":["react","kubernetes","javascript"]}\n',
-        encoding="utf-8",
+    manifest.write_text(
+        '{"job_id":"german-1","split":"test","stratum":"de"}\n'
+        '{"job_id":"english-1","split":"test","stratum":"en"}\n'
+    )
+    labels.mkdir()
+    (labels / "adjudicated.jsonl").write_text(
+        '{"job_id":"german-1","skills":{"java":"required","python":"required","teamwork":"mentioned"}}\n'
+        '{"job_id":"english-1","skills":{"react":"required","kubernetes":"required","javascript":"required"}}\n'
     )
 
     extraction = run_extraction(input_path, output_path, taxonomy, extract_report, batch_size=1)
-    result = evaluate_extraction(input_path, gold_path, taxonomy, eval_report)
+    result = score_skill_benchmark(manifest, labels, input_path, taxonomy, tmp_path / "r.json")
 
     assert extraction["records_processed"] == 2
     assert extraction["records_with_skills"] == 2
@@ -64,11 +69,10 @@ def test_full_batch_extraction_and_labeled_evaluation(tmp_path: Path) -> None:
         ("english-1", ["javascript", "react", "kubernetes"]),
         ("german-1", ["python", "java", "teamwork"]),
     ]
-    assert result["overall"]["precision"] == 1.0
-    assert result["overall"]["recall"] == 1.0
-    assert result["sample_size"] == 2
-    assert result["by_primary_language"]["de"]["f1"] == 1.0
-    assert result["by_primary_language"]["en"]["f1"] == 1.0
+    assert result["labelled_jobs"] == 2
+    assert result["results"]["test"]["precision"] == 1.0
+    assert result["results"]["test"]["recall"] == 1.0
+    assert result["status"] == "single_annotator_unreviewed"
 
 
 def test_extract_skill_spans_returns_character_offsets() -> None:

@@ -1,4 +1,4 @@
-"""Batch extraction and closed-set evaluation for the Phase 2 skill baseline."""
+"""Batch skill extraction over the processed postings, written as a Parquet sidecar."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -90,7 +89,6 @@ def run_extraction(
 
     skill_by_id = taxonomy.by_id
     report: dict[str, Any] = {
-        "phase": 2,
         "task": "bilingual_rule_based_skill_extraction",
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "taxonomy_version": taxonomy.version,
@@ -136,134 +134,3 @@ def _metrics(gold: set[tuple[str, str]], predicted: set[tuple[str, str]]) -> dic
         "recall": recall,
         "f1": f1,
     }
-
-
-def load_gold(path: Path, taxonomy: SkillTaxonomy) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    valid_ids = set(taxonomy.by_id)
-    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        if not line.strip():
-            continue
-        record = json.loads(line)
-        job_id = record.get("job_id")
-        language = record.get("primary_language")
-        skill_ids = record.get("skill_ids")
-        if not isinstance(job_id, str) or not job_id:
-            raise ValueError(f"gold line {line_number} has no job_id")
-        if job_id in seen:
-            raise ValueError(f"duplicate job_id in gold set: {job_id}")
-        if language not in {"de", "en"}:
-            raise ValueError(f"gold line {line_number} primary_language must be de or en")
-        if not isinstance(skill_ids, list) or not all(
-            isinstance(value, str) for value in skill_ids
-        ):
-            raise ValueError(f"gold line {line_number} skill_ids must be a string list")
-        unknown_ids = set(skill_ids).difference(valid_ids)
-        if unknown_ids:
-            raise ValueError(
-                f"gold line {line_number} contains unknown skill ids: {sorted(unknown_ids)}"
-            )
-        if len(skill_ids) != len(set(skill_ids)):
-            raise ValueError(f"gold line {line_number} contains duplicate skill ids")
-        seen.add(job_id)
-        records.append({"job_id": job_id, "primary_language": language, "skill_ids": skill_ids})
-    if not records:
-        raise ValueError("gold set is empty")
-    return records
-
-
-def evaluate_extraction(
-    input_path: Path,
-    gold_path: Path,
-    taxonomy: SkillTaxonomy,
-    report_path: Path,
-) -> dict[str, Any]:
-    """Evaluate document-skill assignments against a curated closed-set label file."""
-    gold_records = load_gold(gold_path, taxonomy)
-    job_ids = [record["job_id"] for record in gold_records]
-    connection = duckdb.connect()
-    try:
-        rows = connection.execute(
-            """SELECT job_id, title, description FROM read_parquet(?)
-               WHERE job_id IN (SELECT unnest(?))""",
-            [str(input_path), job_ids],
-        ).fetchall()
-    finally:
-        connection.close()
-
-    documents = {row[0]: (row[1], row[2]) for row in rows}
-    missing_ids = set(job_ids).difference(documents)
-    if missing_ids:
-        raise ValueError(f"gold IDs absent from source data: {sorted(missing_ids)}")
-
-    gold_pairs: set[tuple[str, str]] = set()
-    predicted_pairs: set[tuple[str, str]] = set()
-    language_by_job = {record["job_id"]: record["primary_language"] for record in gold_records}
-    for record in gold_records:
-        job_id = record["job_id"]
-        gold_pairs.update((job_id, skill_id) for skill_id in record["skill_ids"])
-        title, description = documents[job_id]
-        predicted_pairs.update(
-            (job_id, skill_id) for skill_id in extract_posting_skills(title, description, taxonomy)
-        )
-
-    skill_by_id = taxonomy.by_id
-    by_category: dict[str, dict[str, Any]] = {}
-    categories = sorted({skill.category for skill in taxonomy.skills})
-    for category in categories:
-        gold_category = {
-            (job_id, skill_id)
-            for job_id, skill_id in gold_pairs
-            if skill_by_id[skill_id].category == category
-        }
-        predicted_category = {
-            (job_id, skill_id)
-            for job_id, skill_id in predicted_pairs
-            if skill_by_id[skill_id].category == category
-        }
-        if gold_category or predicted_category:
-            by_category[category] = _metrics(gold_category, predicted_category)
-
-    by_language = {
-        language: _metrics(
-            {pair for pair in gold_pairs if language_by_job[pair[0]] == language},
-            {pair for pair in predicted_pairs if language_by_job[pair[0]] == language},
-        )
-        for language in ("de", "en")
-    }
-    report: dict[str, Any] = {
-        "phase": 2,
-        "task": "bilingual_rule_based_skill_extraction_evaluation",
-        "generated_at_utc": datetime.now(UTC).isoformat(),
-        "taxonomy_version": taxonomy.version,
-        "taxonomy_sha256": taxonomy.fingerprint,
-        "input_sha256": file_sha256(input_path),
-        "gold_sha256": file_sha256(gold_path),
-        "evaluation_unit": "posting-skill pair; one positive per skill per posting",
-        "sample_size": len(gold_records),
-        "language_record_counts": {
-            language: sum(value == language for value in language_by_job.values())
-            for language in ("de", "en")
-        },
-        "overall": _metrics(gold_pairs, predicted_pairs),
-        "false_positive_pairs": [
-            {"job_id": job_id, "skill_id": skill_id}
-            for job_id, skill_id in sorted(predicted_pairs - gold_pairs)
-        ],
-        "false_negative_pairs": [
-            {"job_id": job_id, "skill_id": skill_id}
-            for job_id, skill_id in sorted(gold_pairs - predicted_pairs)
-        ],
-        "by_category": by_category,
-        "by_primary_language": by_language,
-        "annotation_limit": (
-            "Small curated sample; labels require independent human review before external "
-            "performance claims."
-        ),
-    }
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    return report

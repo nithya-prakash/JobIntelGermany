@@ -4,10 +4,9 @@ import pytest
 
 from german_job_market.benchmark import (
     _cohen_kappa,
-    build_pilot,
-    check_annotations,
+    _load_annotations,
+    _read_jsonl,
     graded_metrics,
-    import_annotation_csv,
     score_matching_benchmark,
     score_skill_benchmark,
     validate_match_queries,
@@ -53,47 +52,6 @@ def test_graded_metrics_and_kappa() -> None:
     assert _cohen_kappa(same, same, 63) == 1.0
 
 
-def test_annotate_check_progress_and_errors(tmp_path: Path) -> None:
-    manifest = tmp_path / "m.jsonl"
-    manifest.write_text(
-        '{"job_id":"a","split":"dev","stratum":"x"}\n{"job_id":"b","split":"test","stratum":"x"}\n'
-    )
-    ann = tmp_path / "ann"
-    ann.mkdir()
-    (ann / "me.jsonl").write_text('{"job_id":"a","skills":{"python":"required"}}\n')
-    out = check_annotations(manifest, ann, TAX)
-    assert out["files"]["me"]["remaining_by_split"] == {"dev": 0, "test": 1}
-    (ann / "bad.jsonl").write_text('{"job_id":"b","skills":{"nope":"required"}}\n')
-    with pytest.raises(ValueError, match="unknown skill ids"):
-        check_annotations(manifest, ann, TAX)
-
-
-def test_csv_import_roundtrip_and_rejects(tmp_path: Path) -> None:
-    manifest = tmp_path / "m.jsonl"
-    manifest.write_text('{"job_id":"a","split":"dev","stratum":"x"}\n')
-    ann = tmp_path / "ann"
-    good = tmp_path / "g.csv"
-    good.write_text("job_id,skill,label\na,python,required\na,sql,Mentioned\n")
-    assert import_annotation_csv(good, "me", manifest, ann, TAX)["jobs"] == 1
-    assert check_annotations(manifest, ann, TAX)["files"]["me"]["annotated"] == 1
-    bad = tmp_path / "b.csv"
-    bad.write_text("job_id,skill,label\nzzz,python,required\n")
-    with pytest.raises(ValueError, match="not in manifest"):
-        import_annotation_csv(bad, "you", manifest, ann, TAX)
-    assert not (ann / "you.jsonl").exists()
-
-
-def test_pilot_is_deterministic_and_stratified(tmp_path: Path) -> None:
-    manifest = tmp_path / "m.jsonl"
-    manifest.write_text(
-        "".join(f'{{"job_id":"j{i}","split":"dev","stratum":"s{i % 2}"}}\n' for i in range(10))
-    )
-    a = build_pilot(manifest, tmp_path / "p1.jsonl", per_stratum=2)
-    build_pilot(manifest, tmp_path / "p2.jsonl", per_stratum=2)
-    assert a["pilot_size"] == 4
-    assert (tmp_path / "p1.jsonl").read_text() == (tmp_path / "p2.jsonl").read_text()
-
-
 def test_grade_scale_is_0_to_3(tmp_path: Path) -> None:
     import json
 
@@ -123,3 +81,29 @@ def test_source_job_leakage_is_rejected(tmp_path: Path) -> None:
     p.write_text('{"1": {"matcher": ["a"], "random": []}}')
     with pytest.raises(ValueError, match="leakage"):
         score_matching_benchmark(q, s, p, TAX, tmp_path / "r.json")
+
+
+def test_committed_matching_benchmark_reproduces_the_readme(tmp_path: Path) -> None:
+    ev = ROOT / "data/evaluation/matching"
+    out = score_matching_benchmark(
+        ev / "queries.jsonl",
+        ev / "pool_sheet.jsonl",
+        ev / "pool_provenance.json",
+        TAX,
+        tmp_path / "r.json",
+    )
+    assert out["status"] == "scored" and out["queries_fully_judged"] == 30
+    mean = {
+        s: {m: round(v["mean"], 3) for m, v in out["systems"][s].items()} for s in out["systems"]
+    }
+    assert (mean["matcher"]["precision_at_k"], mean["matcher"]["mrr"]) == (0.853, 0.95)
+    assert (mean["random"]["precision_at_k"], mean["random"]["mrr"]) == (0.143, 0.308)
+
+
+def test_annotator_agreement_matches_the_readme() -> None:
+    ev = ROOT / "data/evaluation/skill_v2"
+    ids = {m["job_id"] for m in _read_jsonl(ev / "manifest.jsonl")}
+    human = _load_annotations(ev / "annotations/nithya.jsonl", ids, TAX)
+    llm = _load_annotations(ev / "annotations/llm.jsonl", ids, TAX)
+    kappa = _cohen_kappa(llm, human, len(TAX.by_id))
+    assert kappa is not None and round(kappa, 2) == 0.51
