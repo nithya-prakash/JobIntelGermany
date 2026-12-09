@@ -5,7 +5,7 @@ import pytest
 
 from german_job_market import bi_export as bi
 
-TAXONOMY = bi.ROOT / "configs" / "skill_taxonomy.toml"
+TAXONOMY = Path(__file__).resolve().parents[1] / "configs" / "skill_taxonomy.toml"
 
 
 def _write_inputs(data_dir: Path) -> None:
@@ -77,11 +77,20 @@ def test_agg_skill_pairs(exported):
 
 def test_export_has_documented_columns(exported):
     assert set(exported["fact_job"][0]) == {
-        "job_id", "location_raw", "collection_date", "city", "skill_count", "has_skills"
+        "job_id",
+        "location_raw",
+        "collection_date",
+        "city",
+        "skill_count",
+        "has_skills",
     }
     assert set(exported["dim_skill"][0]) == {"skill_id", "label", "category"}
     assert set(exported) == {
-        "fact_job", "bridge_job_skill", "dim_skill", "agg_skill_by_city", "agg_skill_pairs"
+        "fact_job",
+        "bridge_job_skill",
+        "dim_skill",
+        "agg_skill_by_city",
+        "agg_skill_pairs",
     }
 
 

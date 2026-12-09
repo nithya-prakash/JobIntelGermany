@@ -5,8 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "german-job-market-intelligence"
 license = "MIT"
-version = "0.1.0"
-description = "Reproducible job-market data foundation and German-English skill baseline."
+version = "0.2.0"
+description = "German job ads: ingestion, bilingual skill extraction, CV-to-job matching, Power BI export."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -25,10 +25,6 @@ dev = [
 
 [project.scripts]
 gjmi = "german_job_market.cli:main"
-gjmi-skills = "german_job_market.skills_cli:main"
-gjmi-match = "german_job_market.matching_cli:main"
-gjmi-eval = "german_job_market.benchmark_cli:main"
-gjmi-demo = "german_job_market.demo:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/german_job_market"]

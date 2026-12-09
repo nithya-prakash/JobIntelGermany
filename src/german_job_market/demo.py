@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import html
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -11,7 +10,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from german_job_market.matching import rank_jobs
-from german_job_market.skills import SkillTaxonomy, extract_skill_ids, load_taxonomy
+from german_job_market.skills import SkillTaxonomy, extract_skill_ids
 
 NOTICE = (
     "Skill-overlap demo on a historical 2023 Stepstone snapshot. The score is taxonomy overlap, "
@@ -91,20 +90,8 @@ def make_handler(
     return Handler
 
 
-def main() -> None:
-    root = Path.cwd()
-    p = argparse.ArgumentParser(description="Local matcher demo (binds to 127.0.0.1 only).")
-    p.add_argument("--jobs", type=Path, default=root / "data/processed/jobs.parquet")
-    p.add_argument("--skills", type=Path, default=root / "data/processed/job_skills.parquet")
-    p.add_argument("--taxonomy", type=Path, default=root / "configs/skill_taxonomy.toml")
-    p.add_argument("--port", type=int, default=8765)
-    p.add_argument("--top-k", type=int, default=10)
-    a = p.parse_args()
-    taxonomy = load_taxonomy(a.taxonomy)
-    server = HTTPServer(("127.0.0.1", a.port), make_handler(taxonomy, a.jobs, a.skills, a.top_k))
-    print(json.dumps({"url": f"http://127.0.0.1:{a.port}"}))
+def serve(taxonomy: SkillTaxonomy, jobs: Path, skills: Path, port: int, top_k: int) -> None:
+    """Serve the demo on 127.0.0.1 only until interrupted."""
+    server = HTTPServer(("127.0.0.1", port), make_handler(taxonomy, jobs, skills, top_k))
+    print(json.dumps({"url": f"http://127.0.0.1:{port}"}))
     server.serve_forever()
-
-
-if __name__ == "__main__":
-    main()

@@ -1,6 +1,4 @@
-"""Star-schema export of the processed dataset for Power BI.
-
-    python -m german_job_market.bi_export      # writes data/processed/bi/ (gitignored)
+"""Star-schema export of the processed dataset for Power BI (`gjmi export-bi`).
 
 Tables: fact_job, bridge_job_skill, dim_skill, agg_skill_by_city,
 agg_skill_pairs. Deliberately excludes ad free text (title, description,
@@ -8,23 +6,19 @@ requirements ...): the rights review of ad text is not done, so only derived,
 non-textual fields leave the pipeline. Most structured columns (federal state,
 salary, employment type, ...) are empty in this snapshot and are not exported.
 """
+
 import tomllib
 from pathlib import Path
 
 import duckdb
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "data" / "processed" / "bi"
-TAXONOMY = ROOT / "configs" / "skill_taxonomy.toml"
 # Scraper artefact: a UI banner captured in the location field (see docs).
 LOCATION_JUNK = ("Sei einer der ersten Bewerber",)
 MIN_CITY_JOBS = 200
 MIN_PAIR_JOBS = 20
 
 
-def _create_tables(
-    con: duckdb.DuckDBPyConnection, data_dir: Path, taxonomy_path: Path
-) -> None:
+def _create_tables(con: duckdb.DuckDBPyConnection, data_dir: Path, taxonomy_path: Path) -> None:
     skills = tomllib.loads(taxonomy_path.read_text(encoding="utf-8"))["skills"]
     con.execute("CREATE TABLE dim_skill (skill_id VARCHAR, label VARCHAR, category VARCHAR)")
     con.executemany(
@@ -85,11 +79,7 @@ def _create_tables(
     )
 
 
-def export(
-    data_dir: Path = ROOT / "data" / "processed",
-    out: Path = OUT,
-    taxonomy_path: Path = TAXONOMY,
-) -> dict[str, int]:
+def export(data_dir: Path, out: Path, taxonomy_path: Path) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
     counts: dict[str, int] = {}
     with duckdb.connect() as con:
@@ -105,7 +95,3 @@ def export(
             row = con.execute(f"SELECT count(*) FROM {name}").fetchone()
             counts[name] = int(row[0]) if row else 0
     return counts
-
-
-if __name__ == "__main__":
-    print(export())
