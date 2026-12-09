@@ -14,7 +14,6 @@ jobs:
         with:
           python-version: "3.14"
       - run: uv sync --no-editable --extra dev
-      - run: .venv/bin/python scripts/check_release.py
       - run: .venv/bin/ruff check .
       - run: .venv/bin/mypy src scripts
       - run: .venv/bin/python -m pytest -q

@@ -26,13 +26,7 @@ dev = [
 [project.scripts]
 gjmi = "german_job_market.cli:main"
 gjmi-skills = "german_job_market.skills_cli:main"
-gjmi-report = "german_job_market.reporting_cli:main"
-gjmi-embed = "german_job_market.skill_embeddings_cli:main"
 gjmi-match = "german_job_market.matching_cli:main"
-gjmi-salary = "german_job_market.salary_cli:main"
-gjmi-translate = "german_job_market.translation_cli:main"
-gjmi-llm = "german_job_market.llm_readiness_cli:main"
-gjmi-serve = "german_job_market.serving_readiness_cli:main"
 gjmi-eval = "german_job_market.benchmark_cli:main"
 gjmi-demo = "german_job_market.demo:main"
 
