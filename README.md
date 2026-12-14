@@ -6,9 +6,9 @@
 
 A reproducible pipeline over 342,058 German job ads (Stepstone, 2023). It cleans and deduplicates a published snapshot, extracts skills with an explainable German/English lexicon, ranks postings against a skill profile or a CV, and exports a star schema for Power BI. Python, DuckDB SQL, PyArrow, Pydantic. A local research prototype, not a hiring tool.
 
-![Matcher demo: tick skills, get ranked postings with matched and missing skills](docs/img/demo.gif)
+![In the browser, in real time: tick Python and SQL and paste a short German CV; after Match, the eight skills found in the German text are ticked too, and the top postings show their score, the skills they share with the profile and the ones it lacks; the most common missing skill, NumPy, is ticked and the ranking changes](docs/img/demo.gif)
 
-*Local demo. Posting titles, employers and locations are replaced with placeholders in this recording because the ad text's redistribution rights are unreviewed; the real page shows them.*
+*Recorded in Chrome against this version in real time, with no cuts or speed-up; each match over all 342,058 ads takes about 1.5 s on a laptop. Posting titles, employers and locations are replaced with placeholders in this recording because the ad text's redistribution rights are unreviewed; the real page shows them.*
 
 ## Results
 
