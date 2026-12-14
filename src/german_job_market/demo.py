@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
@@ -90,8 +90,15 @@ def make_handler(
     return Handler
 
 
+def make_server(
+    taxonomy: SkillTaxonomy, jobs: Path, skills: Path, port: int, top_k: int
+) -> ThreadingHTTPServer:
+    """One thread per connection, so a browser's idle spare connection cannot block the page."""
+    return ThreadingHTTPServer(("127.0.0.1", port), make_handler(taxonomy, jobs, skills, top_k))
+
+
 def serve(taxonomy: SkillTaxonomy, jobs: Path, skills: Path, port: int, top_k: int) -> None:
     """Serve the demo on 127.0.0.1 only until interrupted."""
-    server = HTTPServer(("127.0.0.1", port), make_handler(taxonomy, jobs, skills, top_k))
-    print(json.dumps({"url": f"http://127.0.0.1:{port}"}))
+    server = make_server(taxonomy, jobs, skills, port, top_k)
+    print(json.dumps({"url": f"http://127.0.0.1:{port}"}), flush=True)
     server.serve_forever()
