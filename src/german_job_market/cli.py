@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from german_job_market import benchmark, bi_export, demo
+from german_job_market import benchmark, bi_export, demo, excel_export
 from german_job_market.ingestion import ingest_archive
 from german_job_market.matching import rank_jobs
 from german_job_market.quality import build_report
@@ -82,6 +82,7 @@ def main() -> None:
     commands.add_parser("score-skills", help="extractor vs adjudicated labels")
     commands.add_parser("score-matching", help="matcher vs random on graded judgements")
     commands.add_parser("export-bi", help="star schema for Power BI (derived fields only)")
+    commands.add_parser("export-excel", help="skill-demand workbook (derived fields only)")
     serve = commands.add_parser("demo", help="local web demo on 127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
@@ -130,6 +131,9 @@ def main() -> None:
             report.write_text(
                 json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
             )
+    elif args.command == "export-excel":
+        workbook = PROCESSED / "skill_demand.xlsx"
+        result = excel_export.export(args.jobs.parent, workbook, args.taxonomy)
     else:
         result = bi_export.export(args.jobs.parent, PROCESSED / "bi", args.taxonomy)
     print(json.dumps(result, ensure_ascii=False, indent=2))
