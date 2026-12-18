@@ -9,13 +9,16 @@ import math
 import random
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 
 from german_job_market.matching import rank_jobs
 from german_job_market.skill_pipeline import _metrics, file_sha256
 from german_job_market.skills import SkillTaxonomy, extract_posting_skills
+
+if TYPE_CHECKING:
+    from german_job_market.lemmas import LemmaMatcher
 
 SEED = 20261004
 BOOTSTRAP_ITERATIONS = 1000
@@ -105,8 +108,10 @@ def score_skill_benchmark(
     taxonomy: SkillTaxonomy,
     report_path: Path,
     seed: int = SEED,
+    lemmas: LemmaMatcher | None = None,
 ) -> dict[str, Any]:
-    """Score the extractor against adjudicated labels; report 'no_labels' if none exist."""
+    """Score the extractor against adjudicated labels; report 'no_labels' if none exist.
+    With `lemmas`, the spaCy lemma pass is added to the exact lexicon pass."""
     manifest = {m["job_id"]: m for m in _read_jsonl(manifest_path)}
     ids = set(manifest)
     report: dict[str, Any] = {
@@ -116,6 +121,7 @@ def score_skill_benchmark(
         "manifest_sha256": file_sha256(manifest_path),
         "taxonomy_sha256": taxonomy.fingerprint,
         "sample_size": len(manifest),
+        "lemma_pass": lemmas is not None,
     }
     gold_file = annotations_dir / "adjudicated.jsonl"
     if not gold_file.is_file():
@@ -163,8 +169,13 @@ def score_skill_benchmark(
         con.close()
     per_job: dict[str, tuple[int, int, int]] = {}
     pairs: dict[str, tuple[set[tuple[str, str]], set[tuple[str, str]]]] = {}
+    from_lemmas: dict[str, set[str]] = {}
+    if lemmas is not None:
+        job_ids = sorted(gold)
+        texts = (" ".join(v for v in docs[j] if v) for j in job_ids)
+        from_lemmas = dict(zip(job_ids, lemmas.extract_many(texts), strict=True))
     for job_id, truth in gold.items():
-        pred = set(extract_posting_skills(*docs[job_id], taxonomy))
+        pred = set(extract_posting_skills(*docs[job_id], taxonomy)) | from_lemmas.get(job_id, set())
         per_job[job_id] = (len(truth & pred), len(pred - truth), len(truth - pred))
         for split in ("all", manifest[job_id]["split"], "stratum:" + manifest[job_id]["stratum"]):
             g, p = pairs.setdefault(split, (set(), set()))

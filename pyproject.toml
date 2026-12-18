@@ -23,9 +23,17 @@ dev = [
   "pytest>=8.3",
   "ruff>=0.11",
 ]
+# Optional German lemma pass for skill extraction (gjmi extract/score-skills --lemmas).
+lemmas = [
+  "spacy>=3.8,<4",
+  "de-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/de_core_news_sm-3.8.0/de_core_news_sm-3.8.0-py3-none-any.whl",
+]
 
 [project.scripts]
 gjmi = "german_job_market.cli:main"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/german_job_market"]

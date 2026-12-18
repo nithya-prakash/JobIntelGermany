@@ -13,7 +13,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           python-version: "3.14"
-      - run: uv sync --no-editable --extra dev
+      - run: uv sync --no-editable --extra dev --extra lemmas
       - run: .venv/bin/ruff check .
       - run: .venv/bin/mypy src scripts
       - run: .venv/bin/python -m pytest -q

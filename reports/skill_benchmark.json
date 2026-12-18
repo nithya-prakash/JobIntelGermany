@@ -124,11 +124,12 @@
   "caveat": "Test split must be scored once per taxonomy version; repeated tuning on it voids it.",
   "coverage_of_manifest": 1.0,
   "double_annotated_jobs": 80,
-  "generated_at_utc": "2026-12-09T08:36:32.428942+00:00",
+  "generated_at_utc": "2026-12-17T21:34:26.488470+00:00",
   "inter_annotator_cohen_kappa": {
     "llm__nithya": 0.5143646829119863
   },
   "labelled_jobs": 180,
+  "lemma_pass": false,
   "manifest_sha256": "4191326c5b08d7f24e1c0faa82be2376db025d08cc3d7be8dcb1c0800b87028d",
   "results": {
     "all": {

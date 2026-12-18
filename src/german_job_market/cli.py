@@ -8,14 +8,17 @@ import logging
 import os
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from german_job_market import benchmark, bi_export, demo, excel_export
 from german_job_market.ingestion import ingest_archive
 from german_job_market.matching import rank_jobs
 from german_job_market.quality import build_report
 from german_job_market.skill_pipeline import run_extraction
-from german_job_market.skills import extract_skill_ids, load_taxonomy
+from german_job_market.skills import SkillTaxonomy, extract_skill_ids, load_taxonomy
+
+if TYPE_CHECKING:
+    from german_job_market.lemmas import LemmaMatcher
 
 
 def _project_root() -> Path:
@@ -65,6 +68,12 @@ def _match(args: argparse.Namespace) -> dict[str, Any]:
     return rank_jobs(skill_ids, args.jobs, args.skills, taxonomy, top_k=args.top_k, input_mode=mode)
 
 
+def _lemmas(taxonomy: SkillTaxonomy) -> LemmaMatcher:
+    from german_job_market.lemmas import LemmaMatcher
+
+    return LemmaMatcher(taxonomy)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="gjmi", description=__doc__)
     parser.add_argument("--jobs", type=Path, default=PROCESSED / "jobs.parquet")
@@ -73,13 +82,15 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     ingest = commands.add_parser("ingest", help="archive -> redacted, deduplicated Parquet")
     ingest.add_argument("--archive", type=Path, default=ROOT / "data/raw/stepstone-v2.zip")
-    commands.add_parser("extract", help="skill sidecar for every posting")
+    extract = commands.add_parser("extract", help="skill sidecar for every posting")
+    extract.add_argument("--lemmas", action="store_true", help="add the spaCy lemma pass")
     match = commands.add_parser("match", help="rank postings for a skill profile or a CV")
     source = match.add_mutually_exclusive_group(required=True)
     source.add_argument("--profile", type=Path, help='JSON like {"skill_ids": ["python"]}')
     source.add_argument("--cv", type=Path, help="UTF-8 CV text, processed in memory")
     match.add_argument("--top-k", type=int, default=10)
-    commands.add_parser("score-skills", help="extractor vs adjudicated labels")
+    score_skills = commands.add_parser("score-skills", help="extractor vs adjudicated labels")
+    score_skills.add_argument("--lemmas", action="store_true", help="add the spaCy lemma pass")
     commands.add_parser("score-matching", help="matcher vs random on graded judgements")
     commands.add_parser("export-bi", help="star schema for Power BI (derived fields only)")
     commands.add_parser("export-excel", help="skill-demand workbook (derived fields only)")
@@ -95,21 +106,26 @@ def main() -> None:
     if args.command == "ingest":
         result = _ingest(args)
     elif args.command == "extract":
+        taxonomy = load_taxonomy(args.taxonomy)
         result = run_extraction(
             args.jobs,
             args.skills,
-            load_taxonomy(args.taxonomy),
+            taxonomy,
             ROOT / "reports/skill_extraction.json",
+            lemmas=_lemmas(taxonomy) if args.lemmas else None,
         )
     elif args.command == "match":
         result = _match(args)
     elif args.command == "score-skills":
+        taxonomy = load_taxonomy(args.taxonomy)
+        name = "skill_benchmark_lemmas.json" if args.lemmas else "skill_benchmark.json"
         result = benchmark.score_skill_benchmark(
             EVAL / "skill_v2/manifest.jsonl",
             EVAL / "skill_v2/annotations",
             args.jobs,
-            load_taxonomy(args.taxonomy),
-            ROOT / "reports/skill_benchmark.json",
+            taxonomy,
+            ROOT / "reports" / name,
+            lemmas=_lemmas(taxonomy) if args.lemmas else None,
         )
     elif args.command == "score-matching":
         taxonomy, report = load_taxonomy(args.taxonomy), ROOT / "reports/matching_benchmark.json"

@@ -34,6 +34,7 @@ class SkillTaxonomy:
     skills: tuple[Skill, ...]
     casefold_trie: _TrieNode
     strict_trie: _TrieNode
+    exclusions: tuple[str, ...] = ()
 
     @property
     def by_id(self) -> dict[str, Skill]:
@@ -137,6 +138,7 @@ def load_taxonomy(path: Path) -> SkillTaxonomy:
         skills=tuple(skills),
         casefold_trie=casefold_trie,
         strict_trie=strict_trie,
+        exclusions=tuple(str(phrase).strip() for phrase in document.get("exclusions", [])),
     )
 
 
