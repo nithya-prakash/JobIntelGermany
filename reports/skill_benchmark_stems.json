@@ -1,0 +1,342 @@
+{
+  "by_category_all_labelled": {
+    "cloud": {
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "gold_count": 1,
+      "precision": 1.0,
+      "predicted_count": 1,
+      "recall": 1.0,
+      "true_positive": 1
+    },
+    "database_query_language": {
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "gold_count": 2,
+      "precision": 1.0,
+      "predicted_count": 2,
+      "recall": 1.0,
+      "true_positive": 2
+    },
+    "devops": {
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "gold_count": 12,
+      "precision": 1.0,
+      "predicted_count": 12,
+      "recall": 1.0,
+      "true_positive": 12
+    },
+    "enterprise_software": {
+      "f1": 0.9743589743589743,
+      "false_negative": 0,
+      "false_positive": 1,
+      "gold_count": 19,
+      "precision": 0.95,
+      "predicted_count": 20,
+      "recall": 1.0,
+      "true_positive": 19
+    },
+    "framework": {
+      "f1": 0.888888888888889,
+      "false_negative": 0,
+      "false_positive": 1,
+      "gold_count": 4,
+      "precision": 0.8,
+      "predicted_count": 5,
+      "recall": 1.0,
+      "true_positive": 4
+    },
+    "machine_learning_ai": {
+      "f1": 0.8750000000000001,
+      "false_negative": 0,
+      "false_positive": 2,
+      "gold_count": 7,
+      "precision": 0.7777777777777778,
+      "predicted_count": 9,
+      "recall": 1.0,
+      "true_positive": 7
+    },
+    "methodology": {
+      "f1": 0.8666666666666666,
+      "false_negative": 0,
+      "false_positive": 4,
+      "gold_count": 13,
+      "precision": 0.7647058823529411,
+      "predicted_count": 17,
+      "recall": 1.0,
+      "true_positive": 13
+    },
+    "programming_language": {
+      "f1": 0.9565217391304348,
+      "false_negative": 1,
+      "false_positive": 0,
+      "gold_count": 12,
+      "precision": 1.0,
+      "predicted_count": 11,
+      "recall": 0.9166666666666666,
+      "true_positive": 11
+    },
+    "runtime": {
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "gold_count": 1,
+      "precision": 1.0,
+      "predicted_count": 1,
+      "recall": 1.0,
+      "true_positive": 1
+    },
+    "soft_skill": {
+      "f1": 0.7671232876712328,
+      "false_negative": 74,
+      "false_positive": 11,
+      "gold_count": 214,
+      "precision": 0.9271523178807947,
+      "predicted_count": 151,
+      "recall": 0.6542056074766355,
+      "true_positive": 140
+    },
+    "software_architecture": {
+      "f1": 1.0,
+      "false_negative": 0,
+      "false_positive": 0,
+      "gold_count": 1,
+      "precision": 1.0,
+      "predicted_count": 1,
+      "recall": 1.0,
+      "true_positive": 1
+    },
+    "web_technology": {
+      "f1": 0.6666666666666666,
+      "false_negative": 0,
+      "false_positive": 1,
+      "gold_count": 1,
+      "precision": 0.5,
+      "predicted_count": 2,
+      "recall": 1.0,
+      "true_positive": 1
+    }
+  },
+  "caveat": "Test split must be scored once per taxonomy version; repeated tuning on it voids it.",
+  "coverage_of_manifest": 1.0,
+  "double_annotated_jobs": 80,
+  "generated_at_utc": "2026-12-19T20:52:58.186116+00:00",
+  "inter_annotator_cohen_kappa": {
+    "llm__nithya": 0.5143646829119863
+  },
+  "labelled_jobs": 180,
+  "lemma_pass": false,
+  "manifest_sha256": "4191326c5b08d7f24e1c0faa82be2376db025d08cc3d7be8dcb1c0800b87028d",
+  "results": {
+    "all": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.7795100222717148,
+          0.8509212730318257
+        ],
+        "precision": [
+          0.8771929824561403,
+          0.9458128078817734
+        ],
+        "recall": [
+          0.6843853820598007,
+          0.7894736842105263
+        ]
+      },
+      "f1": 0.8169556840077072,
+      "false_negative": 75,
+      "false_positive": 20,
+      "gold_count": 287,
+      "jobs": 180,
+      "precision": 0.9137931034482759,
+      "predicted_count": 232,
+      "recall": 0.7386759581881533,
+      "true_positive": 212
+    },
+    "dev": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.7578947368421052,
+          0.8811881188118811
+        ],
+        "precision": [
+          0.8170731707317073,
+          0.944
+        ],
+        "recall": [
+          0.6774193548387096,
+          0.8561151079136691
+        ]
+      },
+      "f1": 0.8285714285714286,
+      "false_negative": 25,
+      "false_positive": 11,
+      "gold_count": 112,
+      "jobs": 74,
+      "precision": 0.8877551020408163,
+      "predicted_count": 98,
+      "recall": 0.7767857142857143,
+      "true_positive": 87
+    },
+    "stratum:ambiguous_token": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.7333333333333334,
+          0.8634361233480177
+        ],
+        "precision": [
+          0.8571428571428571,
+          0.978021978021978
+        ],
+        "recall": [
+          0.620253164556962,
+          0.7948717948717948
+        ]
+      },
+      "f1": 0.8087431693989071,
+      "false_negative": 29,
+      "false_positive": 6,
+      "gold_count": 103,
+      "jobs": 60,
+      "precision": 0.925,
+      "predicted_count": 80,
+      "recall": 0.7184466019417476,
+      "true_positive": 74
+    },
+    "stratum:de_sidecar_empty": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.4375,
+          0.782608695652174
+        ],
+        "precision": [
+          0.6,
+          1.0
+        ],
+        "recall": [
+          0.32,
+          0.7083333333333334
+        ]
+      },
+      "f1": 0.6315789473684211,
+      "false_negative": 11,
+      "false_positive": 3,
+      "gold_count": 23,
+      "jobs": 30,
+      "precision": 0.8,
+      "predicted_count": 15,
+      "recall": 0.5217391304347826,
+      "true_positive": 12
+    },
+    "stratum:de_sidecar_hit": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.7999999999999999,
+          0.9069767441860465
+        ],
+        "precision": [
+          0.925,
+          1.0
+        ],
+        "recall": [
+          0.6727272727272727,
+          0.8461538461538461
+        ]
+      },
+      "f1": 0.851063829787234,
+      "false_negative": 13,
+      "false_positive": 1,
+      "gold_count": 53,
+      "jobs": 30,
+      "precision": 0.975609756097561,
+      "predicted_count": 41,
+      "recall": 0.7547169811320755,
+      "true_positive": 40
+    },
+    "stratum:en_sidecar_empty": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.1111111111111111,
+          0.6451612903225806
+        ],
+        "precision": [
+          0.16666666666666666,
+          0.8
+        ],
+        "recall": [
+          0.07692307692307693,
+          0.6875
+        ]
+      },
+      "f1": 0.41666666666666663,
+      "false_negative": 9,
+      "false_positive": 5,
+      "gold_count": 14,
+      "jobs": 30,
+      "precision": 0.5,
+      "predicted_count": 10,
+      "recall": 0.35714285714285715,
+      "true_positive": 5
+    },
+    "stratum:en_sidecar_hit": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.8457142857142856,
+          0.9411764705882353
+        ],
+        "precision": [
+          0.8955223880597015,
+          0.979381443298969
+        ],
+        "recall": [
+          0.7894736842105263,
+          0.9259259259259259
+        ]
+      },
+      "f1": 0.8999999999999999,
+      "false_negative": 13,
+      "false_positive": 5,
+      "gold_count": 94,
+      "jobs": 30,
+      "precision": 0.9418604651162791,
+      "predicted_count": 86,
+      "recall": 0.8617021276595744,
+      "true_positive": 81
+    },
+    "test": {
+      "bootstrap_95ci": {
+        "f1": [
+          0.7560137457044673,
+          0.8507042253521127
+        ],
+        "precision": [
+          0.8888888888888888,
+          0.9700598802395209
+        ],
+        "recall": [
+          0.6442953020134228,
+          0.7771739130434783
+        ]
+      },
+      "f1": 0.8090614886731392,
+      "false_negative": 50,
+      "false_positive": 9,
+      "gold_count": 175,
+      "jobs": 106,
+      "precision": 0.9328358208955224,
+      "predicted_count": 134,
+      "recall": 0.7142857142857143,
+      "true_positive": 125
+    }
+  },
+  "sample_size": 180,
+  "seed": 20261004,
+  "status": "multi_annotator_reviewed",
+  "stem_pass": true,
+  "task": "skill_extraction_benchmark_v2",
+  "taxonomy_sha256": "87e8c853c84ce0645cbb56af34eebfc94758579b32e02313f57d6723dd17fe6f"
+}
