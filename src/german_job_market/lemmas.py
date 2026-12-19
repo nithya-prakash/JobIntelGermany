@@ -27,6 +27,8 @@ MODEL = "de_core_news_sm"
 
 
 class LemmaMatcher:
+    name = "spacy_lemmas"
+
     def __init__(self, taxonomy: SkillTaxonomy) -> None:
         import spacy
 

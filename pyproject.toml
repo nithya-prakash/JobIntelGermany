@@ -28,6 +28,10 @@ lemmas = [
   "spacy>=3.8,<4",
   "de-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/de_core_news_sm-3.8.0/de_core_news_sm-3.8.0-py3-none-any.whl",
 ]
+# Optional NLTK stemmer pass, a cheaper baseline for the lemma pass (--stems).
+stems = [
+  "nltk>=3.9",
+]
 
 [project.scripts]
 gjmi = "german_job_market.cli:main"

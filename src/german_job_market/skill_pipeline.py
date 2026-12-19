@@ -16,6 +16,7 @@ from german_job_market.skills import SkillTaxonomy, extract_posting_skills
 
 if TYPE_CHECKING:
     from german_job_market.lemmas import LemmaMatcher
+    from german_job_market.stems import StemMatcher
 
 
 def file_sha256(path: Path) -> str:
@@ -40,10 +41,11 @@ def run_extraction(
     taxonomy: SkillTaxonomy,
     report_path: Path,
     batch_size: int = 2048,
-    lemmas: LemmaMatcher | None = None,
+    second_pass: LemmaMatcher | StemMatcher | None = None,
 ) -> dict[str, Any]:
     """Extract skill IDs for every posting and write a compact Parquet sidecar. With
-    `lemmas`, the spaCy lemma pass is added (about 60 ads a second on one core)."""
+    `second_pass`, the spaCy lemma pass (about 60 ads a second on one core) or the
+    NLTK stem pass is added."""
     if batch_size < 1:
         raise ValueError("batch_size must be positive")
     if not input_path.is_file():
@@ -78,14 +80,14 @@ def run_extraction(
                 extract_posting_skills(title, description, taxonomy)
                 for title, description in zip(titles, descriptions, strict=True)
             ]
-            if lemmas is not None:
+            if second_pass is not None:
                 texts = (
                     " ".join(v for v in (t, d) if v)
                     for t, d in zip(titles, descriptions, strict=True)
                 )
                 skill_rows = [
-                    lemmas.merge(row, found)
-                    for row, found in zip(skill_rows, lemmas.extract_many(texts), strict=True)
+                    second_pass.merge(row, found)
+                    for row, found in zip(skill_rows, second_pass.extract_many(texts), strict=True)
                 ]
             for skill_row in skill_rows:
                 counts.update(skill_row)
@@ -108,7 +110,8 @@ def run_extraction(
         "taxonomy_version": taxonomy.version,
         "taxonomy_sha256": taxonomy.fingerprint,
         "taxonomy_size": len(taxonomy.skills),
-        "lemma_pass": lemmas is not None,
+        "lemma_pass": getattr(second_pass, "name", None) == "spacy_lemmas",
+        "stem_pass": getattr(second_pass, "name", None) == "nltk_stems",
         "input": _report_path(input_path),
         "input_sha256": file_sha256(input_path),
         "output": _report_path(output_path),
